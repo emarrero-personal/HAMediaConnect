@@ -8,6 +8,7 @@ from .compatibility import async_check_ha_version
 from .const import DOMAIN, MIN_HA_VERSION
 from .oauth_view import OAuthClientView
 from .registry import DeviceConnectedError, PlayerRegistry
+from .services import async_setup_services
 from .websocket_api import REGISTRY_KEY, async_register_websocket_commands
 
 PLATFORMS = ["media_player", "button"]
@@ -23,6 +24,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     hass.data[REGISTRY_KEY] = registry
     hass.http.register_view(OAuthClientView())
     async_register_websocket_commands(hass)
+    async_setup_services(hass)
     return True
 
 

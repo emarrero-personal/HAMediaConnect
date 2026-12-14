@@ -5,6 +5,7 @@ import asyncio
 import logging
 import mimetypes
 import secrets
+from contextlib import suppress
 
 from homeassistant.components import media_source
 from homeassistant.components.media_player import MediaPlayerEntity, MediaPlayerEntityFeature, MediaType, MediaPlayerState
@@ -13,9 +14,12 @@ from urllib.parse import urlsplit
 
 from homeassistant.helpers.network import NoURLAvailableError, get_url, is_hass_url
 from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import DeviceInfo
 
-from .const import DOMAIN, FEATURE_REPORT, FEATURE_TRANSFER
+from .const import DOMAIN, FEATURE_ALERT, FEATURE_REPORT, FEATURE_TRANSFER
+from .services import alert_url
+from .transfer import TransferUnavailable
 from .websocket_api import REGISTRY_KEY
 
 _LOGGER = logging.getLogger(__name__)
@@ -152,7 +156,30 @@ class AndroidMediaPlayer(MediaPlayerEntity):
         self.async_on_remove(self.hass.bus.async_listen(f"{DOMAIN}_registered", changed))
 
     def _send(self, action, **kwargs):
-        self.registry.dispatch(self.device_id, {"action": action, **kwargs})
+        return self.registry.dispatch(self.device_id, {"action": action, **kwargs})
+
+    async def async_tts_notify(self, tts_entity_id, message, pre_message_url=None,
+                               language=None, options=None, cache=True):
+        """Speak a message, optionally preceded by audio, as one announcement."""
+        player = self.registry.players.get(self.device_id)
+        if not self.available or player.revoked is True:
+            raise HomeAssistantError("Connect the client app before sending a spoken notification.")
+        if pre_message_url is not None:
+            alert_url(pre_message_url)
+            if not self._supports(FEATURE_ALERT):
+                raise HomeAssistantError("Update the client app to support pre-message alert audio.")
+        try:
+            from homeassistant.components.tts.media_source import generate_media_source_id
+
+            media_id = generate_media_source_id(
+                self.hass, message, engine=tts_entity_id, language=language, options=options, cache=cache)
+            sent = await self.async_play_media(
+                "music", media_id, pre_message_url=pre_message_url, extra={"title": "Announcement"})
+        except Exception:
+            # Provider exceptions/media IDs may include the spoken message or signed URLs.
+            raise HomeAssistantError("Unable to prepare or send speech. Check the TTS provider and device connection.") from None
+        if not sent:
+            raise HomeAssistantError("Unable to send speech. Reconnect the device or retry shortly.")
 
     async def async_media_play(self):
         self._send("play")
@@ -176,14 +203,25 @@ class AndroidMediaPlayer(MediaPlayerEntity):
         title = extra.get("title") if isinstance(extra, dict) else None
         metadata = {"media_title": title} if isinstance(title, str) and 0 < len(title) <= 512 else {}
         request = {"request_id": secrets.token_urlsafe(12)} if self._supports(FEATURE_REPORT) else {}
+        pre_message_url = kwargs.get("pre_message_url")
+        if pre_message_url is not None:
+            alert_url(pre_message_url)
+            if not self._supports(FEATURE_ALERT):
+                return False
+            metadata["pre_message_url"] = pre_message_url
         if is_tts and self._supports(FEATURE_TRANSFER):
             transfer = await self._async_tts_transfer(media_id)
             if transfer is not None:
                 # One delivery method per command: the device never races URL and transfer.
-                if not self.registry.dispatch(self.device_id, {
-                        "action": "play_media", **transfer.offer(), "announce": True, **metadata, **request}):
-                    self.registry.transfers.drop_device(self.device_id)
-                return
+                try:
+                    sent = self.registry.dispatch(self.device_id, {
+                        "action": "play_media", **transfer.offer(), "announce": True, **metadata, **request})
+                except (OSError, RuntimeError):
+                    sent = False
+                if not sent:
+                    with suppress(TransferUnavailable):
+                        self.registry.transfers.release(self.device_id, transfer.transfer_id)
+                return sent
         if media_source.is_media_source_id(media_id):
             item = await media_source.async_resolve_media(
                 self.hass, media_id, target_media_player=self.entity_id
@@ -211,7 +249,7 @@ class AndroidMediaPlayer(MediaPlayerEntity):
                     media_id += "?" + parsed.query
         else:
             media_id = async_process_play_media_url(self.hass, media_id)
-        self._send(
+        return self._send(
             "play_media",
             media_content_type=str(media_type),
             media_content_id=media_id,

@@ -1,0 +1,46 @@
+tts_notify:
+  name: Speak notification
+  description: Announce a message, optionally preceded by an alert sound, then resume interrupted media.
+  target:
+    entity:
+      integration: hamediaconnect
+      domain: media_player
+  fields:
+    tts_entity_id:
+      name: Text-to-speech provider
+      description: The configured TTS entity used to generate speech.
+      required: true
+      selector:
+        entity:
+          domain: tts
+    message:
+      name: Message
+      description: The text to speak (up to 4096 characters).
+      required: true
+      example: The front door is open.
+      selector:
+        text:
+          multiline: true
+    pre_message_url:
+      name: Alert audio URL
+      description: Optional HTTP(S) audio URL reachable from the client app. Requires a client with announcement alert support.
+      example: https://example.com/chime.mp3
+      selector:
+        text:
+    language:
+      name: Language
+      description: Optional language supported by the selected TTS provider.
+      example: en-US
+      selector:
+        text:
+    options:
+      name: Provider options
+      description: Optional settings supported by the selected TTS provider, such as voice.
+      selector:
+        object:
+    cache:
+      name: Cache speech
+      description: Allow Home Assistant to cache the generated speech.
+      default: true
+      selector:
+        boolean:

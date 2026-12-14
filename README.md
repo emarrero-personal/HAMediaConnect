@@ -116,6 +116,25 @@ Replace the example entity and URL with your own. The URL must be reachable from
 
 To send speech, use your configured Home Assistant text-to-speech provider's **Speak** action and select the HAMediaConnect player as the media player target.
 
+For speech with an optional alert sound first, use **HAMediaConnect: Speak notification**:
+
+```yaml
+action: hamediaconnect.tts_notify
+target:
+  entity_id: media_player.your_android_device
+data:
+  tts_entity_id: tts.your_provider
+  message: The front door is open.
+  pre_message_url: https://example.com/chime.mp3
+```
+
+Replace the provider, player, and audio URL with your own. Omit `pre_message_url`
+for speech alone. The client app must be able to reach the alert URL; local HTTP
+audio is supported. Update both the integration and client app to use alerts.
+The alert and speech form one announcement, then interrupted music resumes.
+Mute and Do Not Disturb still apply. See [spoken notifications](docs/TTS_NOTIFY.md)
+for options, delivery behavior, and testing.
+
 To use Music Assistant, open **Music Assistant → Settings → Player Providers**, add or open **Home Assistant Media Players**, select the HAMediaConnect entity, and save. Music Assistant does not automatically expose every Home Assistant player.
 
 ## Updating

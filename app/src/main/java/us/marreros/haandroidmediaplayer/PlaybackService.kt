@@ -29,6 +29,7 @@ class PlaybackService : MediaSessionService() {
     companion object {
         private const val TAG = "HARemotePlayback"
         const val EXTRA_URL = "url"
+        const val EXTRA_PRE_MESSAGE_URL = "pre_message_url"
         const val EXTRA_TITLE = "title"
         const val EXTRA_CONTENT_TYPE = "content_type"
         const val EXTRA_VOLUME = "volume"
@@ -230,7 +231,8 @@ class PlaybackService : MediaSessionService() {
                 intent.getStringExtra(EXTRA_TITLE),
                 intent.getBooleanExtra(EXTRA_ANNOUNCE, false),
                 intent.getStringExtra(EXTRA_CONTENT_TYPE),
-                intent.getStringExtra(EXTRA_DELIVERY_KEY)
+                intent.getStringExtra(EXTRA_DELIVERY_KEY),
+                intent.getStringExtra(EXTRA_PRE_MESSAGE_URL)
             )
             "notification_toggle" -> if (player.isPlaying) player.pause() else player.play()
             CMD_PLAY -> player.play()
@@ -279,15 +281,17 @@ class PlaybackService : MediaSessionService() {
         if (file != null && file != currentFile && file != savedMedia?.file) TransferFiles.delete(cacheDir, file)
     }
 
-    private fun playMedia(url: String?, filePath: String?, title: String?, announce: Boolean, contentType: String?, key: String?) {
+    private fun playMedia(url: String?, filePath: String?, title: String?, announce: Boolean, contentType: String?, key: String?, preMessageUrl: String?) {
         val file = filePath?.let(::File)
         val uri = when {
             file != null -> if (TransferFiles.owned(cacheDir, file)) android.net.Uri.fromFile(file).toString() else null
             !url.isNullOrBlank() && TransportPolicy.media(url) -> url
             else -> null
         }
-        if (uri == null) {
+        val invalidAlert = preMessageUrl != null && (!announce || !TransportPolicy.media(preMessageUrl))
+        if (uri == null || invalidAlert) {
             DeliveryTracker.update(key, DeliveryPhase.FAILED, DeliveryReason.OTHER)
+            if (file != null && TransferFiles.owned(cacheDir, file)) releaseFile(file)
             return
         }
         if (key != null) {
@@ -353,7 +357,14 @@ class PlaybackService : MediaSessionService() {
         // Retrieval starts now (prepare emits BUFFERING synchronously); only later Media3
         // transitions prove that audio actually played.
         if (file == null) DeliveryTracker.update(key, DeliveryPhase.RETRIEVING)
-        player.setMediaItem(item)
+        // A single playlist keeps the saved music snapshot until both items end.
+        // Alerts use the same credential-free HTTP client and redirect policy as media.
+        if (preMessageUrl != null) {
+            val alert = MediaItem.Builder().setUri(preMessageUrl).setMediaMetadata(metadata).build()
+            player.setMediaItems(listOf(alert, item))
+        } else {
+            player.setMediaItem(item)
+        }
         player.prepare()
         player.play()
     }
