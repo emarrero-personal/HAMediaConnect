@@ -1,13 +1,13 @@
 # HAMediaConnect — Maintainer handbook
 
-Use this handbook when testing changes, preparing a release, or maintaining the integration. Installation instructions are in the [README](../README.md#installation). This checklist targets **1.0.8 (unreleased)**. Before releasing, check the versions in the code and the published tag; the version written here doesn’t change the build.
+Use this handbook when testing changes, preparing a release, or maintaining the integration. Installation instructions are in the [README](../README.md#installation). This checklist targets **1.0.9 (unreleased)**. Before releasing, check the versions in the code and the published tag; the version written here doesn’t change the build.
 
 ## Release management
 
 1. Review the client app and Home Assistant integration together; check that their version strings match and Android `versionCode` increases.
 2. Make sure Python/HA, Android, HACS, Hassfest, security coverage, and device instrumentation checks pass. On a real device, test registration, music, TTS, mute, DND, reconnect, and boot.
 3. Confirm the production-signing environment has the four secrets `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_STORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS`, and `ANDROID_RELEASE_KEY_PASSWORD`. Configure required reviewers to require manual signing approval.
-4. After approval, tag the reviewed main commit with `v1.0.8` and push the tag. The workflow `.github/workflows/distribution-apk.yml` checks that the tag belongs to main and matches the build version, runs tests, signs the release, verifies with `apksigner`, and publishes `HAMediaConnect.apk` and its SHA-256 checksum. Do not overwrite an existing release.
+4. After approval, tag the reviewed main commit with `v1.0.9` and push the tag. The workflow `.github/workflows/distribution-apk.yml` checks that the tag belongs to main and matches the build version, runs tests, signs the release, verifies with `apksigner`, and publishes `HAMediaConnect.apk` and its SHA-256 checksum. Do not overwrite an existing release.
 5. Check the published APK signature and checksum independently, and verify that no signing keys or secrets were included.
 
 ## HACS default catalog submission
