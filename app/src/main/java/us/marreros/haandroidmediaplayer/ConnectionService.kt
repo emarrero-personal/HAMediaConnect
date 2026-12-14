@@ -271,6 +271,7 @@ class ConnectionService : Service() {
         val intent = Intent(this, PlaybackService::class.java).apply {
             action = command.command
             command.url?.let { putExtra(PlaybackService.EXTRA_URL, resolveUrl(it)) }
+            command.preMessageUrl?.let { putExtra(PlaybackService.EXTRA_PRE_MESSAGE_URL, it) }
             command.title?.let { putExtra(PlaybackService.EXTRA_TITLE, it) }
             command.contentType?.let { putExtra(PlaybackService.EXTRA_CONTENT_TYPE, it) }
             command.volume?.let { putExtra(PlaybackService.EXTRA_VOLUME, it) }
@@ -290,6 +291,7 @@ class ConnectionService : Service() {
         val intent = Intent(this, PlaybackService::class.java).apply {
             action = PlaybackService.CMD_PLAY_MEDIA
             putExtra(PlaybackService.EXTRA_FILE, file.absolutePath)
+            command.preMessageUrl?.let { putExtra(PlaybackService.EXTRA_PRE_MESSAGE_URL, it) }
             command.title?.let { putExtra(PlaybackService.EXTRA_TITLE, it) }
             putExtra(PlaybackService.EXTRA_CONTENT_TYPE, command.transfer?.mime)
             putExtra(PlaybackService.EXTRA_ANNOUNCE, command.announce)

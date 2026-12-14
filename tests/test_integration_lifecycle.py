@@ -68,6 +68,7 @@ def modules(monkeypatch):
     load("compatibility")
     config_validation = stub("homeassistant.helpers.config_validation")
     config_validation.config_entry_only_config_schema = Mock(return_value="config-entry-only")
+    stub("homeassistant.helpers.service").async_register_platform_entity_service = Mock()
     storage = stub("homeassistant.helpers.storage")
     storage.Store = Mock(return_value=types.SimpleNamespace(async_load=AsyncMock(return_value=None), async_save=AsyncMock()))
     load("registry")
@@ -89,6 +90,7 @@ def test_setup_and_entry_lifecycle(modules):
     assert "hamediaconnect_registry" in hass.data
     hass.http.register_view.assert_called_once()
     ws.async_register_websocket_commands.assert_called_once_with(hass)
+    sys.modules["homeassistant.helpers.service"].async_register_platform_entity_service.assert_called_once()
     hass.config_entries.async_forward_entry_setups = AsyncMock()
     hass.config_entries.async_unload_platforms = AsyncMock(return_value=True)
     entry = Mock()

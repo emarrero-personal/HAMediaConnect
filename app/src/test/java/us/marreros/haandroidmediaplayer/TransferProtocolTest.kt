@@ -94,6 +94,38 @@ class TransferProtocolTest {
         assertFalse(h.failed)
     }
 
+    @Test fun alertRequiresNegotiationAnAnnouncementAndAnAbsoluteSafeMediaUrl() {
+        val features = JSONArray(listOf("media_transfer_v1", "playback_report_v1", "announcement_alert_v1"))
+        val h = Harness(features)
+        val url = "http://192.0.2.1/chime.wav?token=fixture"
+        h.event(offerFields.put("pre_message_url", url))
+        assertEquals(url, h.commands.single().preMessageUrl)
+        assertTrue(h.client.supports(HaWebSocketClient.FEATURE_ALERT))
+        assertFalse(h.failed)
+        val legacy = Harness()
+        legacy.event(offerFields.put("pre_message_url", url))
+        assertTrue(legacy.commands.isEmpty())
+        assertEquals(ConnectionFailureKind.PROTOCOL, legacy.events.last().failure!!.kind)
+        for (bad in listOf("file:///tmp/a.wav", "/local/a.wav", "https://user:secret@example.com/a",
+            "https://example.com/a#fragment", "https://example.com:0/a", "x".repeat(2049), "")) {
+            val invalid = Harness(features)
+            invalid.event(offerFields.put("pre_message_url", bad))
+            assertTrue(bad, invalid.commands.isEmpty())
+            assertEquals(ConnectionFailureKind.PROTOCOL, invalid.events.last().failure!!.kind)
+        }
+        for (invalid in listOf(offerFields.put("announce", false), offerFields.put("action", "pause"),
+            offerFields.put("announce", "true"))) {
+            val rejected = Harness(features)
+            rejected.event(invalid.put("pre_message_url", url))
+            assertTrue(rejected.commands.isEmpty())
+            assertTrue(rejected.failed)
+        }
+        val urlDelivery = Harness(features)
+        urlDelivery.event(JSONObject().put("action", "play_media").put("announce", true)
+            .put("media_content_id", "https://example.com/speech.wav").put("pre_message_url", url))
+        assertEquals(url, urlDelivery.commands.single().preMessageUrl)
+    }
+
     @Test fun malformedOrUnnegotiatedOffersAreProtocolErrors() {
         val cases = listOf<(JSONObject) -> JSONObject>(
             { it.put("media_content_id", "https://e/a.mp3") },           // Two delivery methods.

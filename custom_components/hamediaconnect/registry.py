@@ -19,14 +19,15 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from homeassistant.core import HomeAssistant, callback
 
-from .const import DOMAIN, FEATURE_REPORT, FEATURE_TRANSFER
+from .const import DOMAIN, FEATURE_ALERT, FEATURE_REPORT, FEATURE_TRANSFER
+from .services import alert_url
 from .transfer import CHUNK_SIZE, MAX_TRANSFER_BYTES, TransferStore
 
 MAX_MESSAGE = 16384
 MAX_DEVICES = 512
 MAX_SESSIONS = 256
 SESSION_KEY = "hamediaconnect_identity"
-FEATURES = (FEATURE_TRANSFER, FEATURE_REPORT)
+FEATURES = (FEATURE_TRANSFER, FEATURE_REPORT, FEATURE_ALERT)
 PHASES = ("received", "retrieving", "buffering", "ready", "playing", "completed", "failed", "suppressed")
 REASONS = ("unreachable", "dns", "tls", "timeout", "access_denied", "missing", "server_error", "redirect",
            "content_type", "decode", "integrity", "too_large", "interrupted", "superseded", "stopped",
@@ -42,6 +43,7 @@ COMMAND_SCHEMA = vol.Schema({
     vol.Optional("volume_level"): vol.All(vol.Any(int, float), vol.Range(min=0, max=1)),
     vol.Optional("is_volume_muted"): bool,
     vol.Optional("announce"): bool,
+    vol.Optional("pre_message_url"): vol.All(str, vol.Length(min=1, max=2048)),
     vol.Optional("request_id"): vol.All(str, vol.Match(REQUEST_ID)),
     vol.Optional("transfer_id"): vol.All(str, vol.Match(r"^[A-Za-z0-9_-]{22}$")),
     vol.Optional("media_size"): vol.All(int, vol.Range(min=1, max=MAX_TRANSFER_BYTES)),
@@ -54,6 +56,10 @@ TRANSFER_FIELDS = {"transfer_id", "media_size", "media_sha256", "chunk_size"}
 def valid_command(command):
     try:
         COMMAND_SCHEMA(command)
+        if "pre_message_url" in command:
+            alert_url(command["pre_message_url"])
+            if command["action"] != "play_media" or command.get("announce") is not True:
+                return False
         volume = command.get("volume_level", 0)
         if isinstance(volume, bool) or not math.isfinite(volume):
             return False
@@ -295,7 +301,8 @@ class PlayerRegistry:
             return False
         # Never send fields a client did not negotiate: older apps reject them as protocol errors.
         if ("transfer_id" in command and not player.supports(FEATURE_TRANSFER)) or \
-                ("request_id" in command and not player.supports(FEATURE_REPORT)):
+                ("request_id" in command and not player.supports(FEATURE_REPORT)) or \
+                ("pre_message_url" in command and not player.supports(FEATURE_ALERT)):
             return False
         try:
             self.budget(device_id, "command", 120)

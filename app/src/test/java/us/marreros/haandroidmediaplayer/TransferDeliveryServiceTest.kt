@@ -129,6 +129,21 @@ class TransferDeliveryServiceTest {
         assertEquals(listOf("received", "retrieving", "playing", "completed"), socket.reports.map { it.second })
     }
 
+    @Test fun alertIsForwardedWithUrlSpeechAndAfterCompletedTransfer() {
+        val alert = "http://192.0.2.1/chime.wav"
+        startedPlayback()
+        send(HaCommand(PlaybackService.CMD_PLAY_MEDIA, url = "https://example.com/speech.mp3",
+            announce = true, preMessageUrl = alert))
+        assertEquals(alert, startedPlayback()!!.getStringExtra(PlaybackService.EXTRA_PRE_MESSAGE_URL))
+        send(transferCommand().copy(preMessageUrl = alert))
+        assertNull("no alert plays before speech is downloaded", startedPlayback())
+        sockets.last().answer(); drain()
+        val intent = startedPlayback()!!
+        assertTrue(InternalPlayback.allowed(intent))
+        assertEquals(alert, intent.getStringExtra(PlaybackService.EXTRA_PRE_MESSAGE_URL))
+        assertNotNull(intent.getStringExtra(PlaybackService.EXTRA_FILE))
+    }
+
     @Test fun networkTransitionMidTransferResumesWithoutUserActionOrDuplicatePlayback() {
         send(transferCommand())
         val first = sockets.last()

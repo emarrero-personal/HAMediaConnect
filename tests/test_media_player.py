@@ -21,6 +21,7 @@ def platform(monkeypatch):
 
     module("homeassistant").__path__ = []
     module("homeassistant.core").callback = lambda f: f
+    module("homeassistant.exceptions").HomeAssistantError = type("HomeAssistantError", (Exception,), {})
     module("homeassistant.components").__path__ = []
     media_source = module("homeassistant.components.media_source")
     media_source.is_media_source_id = lambda value: value.startswith("media-source://")
@@ -74,6 +75,7 @@ def platform(monkeypatch):
     const.DOMAIN = "hamediaconnect"
     const.FEATURE_TRANSFER = "media_transfer_v1"
     const.FEATURE_REPORT = "playback_report_v1"
+    const.FEATURE_ALERT = "announcement_alert_v1"
     ws = module("custom_components.hamediaconnect.websocket_api")
     ws.REGISTRY_KEY = "hamediaconnect_registry"
     spec = importlib.util.spec_from_file_location(

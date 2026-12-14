@@ -41,7 +41,8 @@ class HaWebSocketClient(
         const val MAX_AUX_REQUESTS = 16
         const val FEATURE_TRANSFER = "media_transfer_v1"
         const val FEATURE_REPORT = "playback_report_v1"
-        val SUPPORTED_FEATURES = setOf(FEATURE_TRANSFER, FEATURE_REPORT)
+        const val FEATURE_ALERT = "announcement_alert_v1"
+        val SUPPORTED_FEATURES = setOf(FEATURE_TRANSFER, FEATURE_REPORT, FEATURE_ALERT)
         private val REQUEST_ID = Regex("[A-Za-z0-9_-]{16}")
         fun boundedJson(text: String, limit: Int = MAX_MESSAGE): JSONObject {
             require(text.length <= limit && text.toByteArray().size <= limit)
@@ -331,6 +332,7 @@ class HaWebSocketClient(
         }
     private fun parseCommand(data: JSONObject): HaCommand {
         val allowed = setOf("action", "media_content_id", "media_title", "media_content_type", "volume_level", "is_volume_muted", "announce") +
+            (if (FEATURE_ALERT in negotiated) setOf("pre_message_url") else emptySet()) +
             (if (FEATURE_REPORT in negotiated) setOf("request_id") else emptySet()) +
             (if (FEATURE_TRANSFER in negotiated) setOf("transfer_id", "media_size", "media_sha256", "chunk_size") else emptySet())
         require(data.keys().asSequence().all { it in allowed })
@@ -358,8 +360,12 @@ class HaWebSocketClient(
         require(action != "volume_set" || volume != null)
         val muted = flag("is_volume_muted")
         require(action != "volume_mute" || muted != null)
+        val announce = flag("announce") ?: false
+        val preMessageUrl = text("pre_message_url", 2048)?.also {
+            require(action == "play_media" && announce && TransportPolicy.media(it))
+        }
         return HaCommand(if (action == "volume_set") PlaybackService.CMD_SET_VOLUME else action,
-            url, text("media_title", 512), text("media_content_type", 128), volume, null, muted, flag("announce") ?: false,
-            requestId, transfer)
+            url, text("media_title", 512), text("media_content_type", 128), volume, null, muted, announce,
+            requestId, transfer, preMessageUrl)
     }
 }

@@ -26,7 +26,7 @@ def transfer_module():
 
 async def ready(ws, hass, conn, features=FEATURES):
     device_id = await register(ws, hass, conn)
-    assert conn.send_result.call_args.args[1]["features"] == FEATURES
+    assert conn.send_result.call_args.args[1]["features"] == FEATURES + ["announcement_alert_v1"]
     fields = {"features": features} if features is not None else {}
     await ws.ws_subscribe(hass, conn, msg("subscribe_commands", device_id, **fields))
     return device_id
@@ -326,7 +326,7 @@ def test_undeliverable_transfer_is_dropped_not_retried_by_url(platform, monkeypa
     registry.dispatch.return_value = False
     asyncio.run(entity.async_play_media("music", "media-source://tts/cloud?message=x"))
     registry.dispatch.assert_called_once()
-    registry.transfers.drop_device.assert_called_once_with("pixel")
+    registry.transfers.release.assert_called_once_with("pixel", registry.transfers.offer.return_value.transfer_id)
 
 
 def test_legacy_device_keeps_url_delivery_without_request_ids(platform, monkeypatch):
