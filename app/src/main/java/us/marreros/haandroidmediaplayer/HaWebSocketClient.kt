@@ -277,7 +277,9 @@ class HaWebSocketClient(
                                     val result = json.getJSONObject("result")
                                     check(result.getString("device_id") == deviceId)
                                     val payload = result.getString("payload")
-                                    check(payload.matches(Regex("HAMediaConnect/v1\\n[A-Za-z0-9_-]{43}\\n[A-Za-z0-9_-]{1,128}\\n$deviceId")))
+                                    check(payload.matches(Regex(
+                                        """HAMediaConnect/v1\n[A-Za-z0-9_-]{43}\n[A-Za-z0-9_-]{1,128}\n$deviceId"""
+                                    )))
                                     check(result.get("expires_in") is Int && result.getInt("expires_in") in 1..30)
                                     stage = "proof"
                                     val signature = try { identity.sign(payload) } catch (_: Exception) {

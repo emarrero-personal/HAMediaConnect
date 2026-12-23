@@ -11,9 +11,9 @@ object PlaybackDiagnostic {
         val category = when {
             host.endsWith(".ui.nabu.casa") -> "Nabu Casa"
             host == "localhost" || host.endsWith(".local") || host.endsWith(".home.arpa") || host.endsWith(".lan") || host == "::1" || host == "[::1]" ||
-                (host.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+")) &&
+                (host.matches(Regex("""[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+""")) &&
                     (host.startsWith("10.") || host.startsWith("192.168.") || host.startsWith("127.") || host.startsWith("169.254."))) ||
-                Regex("172\\.(1[6-9]|2[0-9]|3[01])\\..*").matches(host) ||
+                Regex("""172\.(1[6-9]|2[0-9]|3[01])\..*""").matches(host) ||
                 host.startsWith("[fc") || host.startsWith("[fd") || host.startsWith("[fe80:") -> "Local"
             else -> "External"
         }

@@ -67,8 +67,10 @@ class UrlPlaybackTest {
                             else -> body
                         }
                         val type = if (code == 200) "audio/wav" else "text/plain"
-                        it.getOutputStream().write(("HTTP/1.1 $code Fixture\r\nContent-Type: $type\r\n" +
-                            "Content-Length: ${payload.size}\r\nConnection: close\r\n\r\n").toByteArray() + payload)
+                        it.getOutputStream().write(listOf(
+                            "HTTP/1.1 $code Fixture", "Content-Type: $type",
+                            "Content-Length: ${payload.size}", "Connection: close", "", ""
+                        ).joinToString("\r\n").toByteArray() + payload)
                     }
                 }
             }

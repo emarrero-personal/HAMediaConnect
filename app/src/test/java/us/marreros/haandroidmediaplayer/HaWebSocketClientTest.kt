@@ -48,11 +48,16 @@ class HaWebSocketClientTest {
         fun set(name: String, value: Any) = HaWebSocketClient::class.java.getDeclaredField(name).apply { isAccessible = true }.set(client, value)
         fun message(text: String) = listener.onMessage(socket, text)
         fun result(id: Int, result: JSONObject = JSONObject()) = message(JSONObject().put("type", "result").put("id", id).put("success", true).put("result", result).toString())
-        fun start() { message("{\"type\":\"auth_required\"}"); message("{\"type\":\"auth_ok\"}") }
+        fun start() { message("""{"type":"auth_required"}"""); message("""{"type":"auth_ok"}""") }
         fun proofAccepted() {
             start()
             result(1, JSONObject().put("device_id", identity.deviceId).put("expires_in", 30)
-                .put("payload", "HAMediaConnect/v1\n${"a".repeat(43)}\nowner\n${identity.deviceId}"))
+                .put("payload",
+                    """
+                    HAMediaConnect/v1
+                    ${"a".repeat(43)}
+                    owner
+                    ${identity.deviceId}""".trimIndent()))
             result(2, JSONObject().put("device_id", identity.deviceId))
         }
         fun ready() { proofAccepted(); result(3) }
@@ -101,7 +106,14 @@ class HaWebSocketClientTest {
         assertEquals("hamediaconnect/register", h.sent[2].getString("type"))
         val signed = android.util.Base64.decode(h.sent[2].getString("signature"), 0)
         assertTrue(java.security.Signature.getInstance("SHA256withECDSA").run {
-            initVerify(h.keys.pair!!.public); update("HAMediaConnect/v1\n${"a".repeat(43)}\nowner\n${h.identity.deviceId}".toByteArray()); verify(signed)
+            initVerify(h.keys.pair!!.public)
+            update(
+                    """
+                    HAMediaConnect/v1
+                    ${"a".repeat(43)}
+                    owner
+                    ${h.identity.deviceId}""".trimIndent().toByteArray())
+            verify(signed)
         })
         assertEquals("hamediaconnect/subscribe_commands", h.sent[3].getString("type"))
         assertEquals("Connected", h.statuses.last())
@@ -131,9 +143,10 @@ class HaWebSocketClientTest {
     }
     @Test fun malformedUnexpectedAndOversizedMessagesFailClosedWithoutBodies() {
         for (message in listOf("not-json SECRET_TOKEN", "{}", "{'type':'auth_required'}", "{type:auth_required}",
-            "{\"type\":\"auth_required\",\"type\":\"auth_required\"}", "{} trailing", "{\"type\":\"unexpected\"}", " ".repeat(20000),
-            "{\"type\":\"auth_ok\"}", "{\"type\":\"result\",\"id\":99,\"success\":true}",
-            "{\"nested\":".repeat(9) + "0" + "}".repeat(9))) {
+            """{"type":"auth_required","type":"auth_required"}""", "{} trailing",
+            """{"type":"unexpected"}""", " ".repeat(20000),
+            """{"type":"auth_ok"}""", """{"type":"result","id":99,"success":true}""",
+            """{"nested":""".repeat(9) + "0" + "}".repeat(9))) {
             val h = Harness(); h.message(message)
             assertEquals("Protocol rejected", h.statuses.last())
             assertTrue(h.cancelled); assertTrue(h.commands.isEmpty())
@@ -143,14 +156,24 @@ class HaWebSocketClientTest {
         assertEquals("Protocol rejected", binary.statuses.last())
     }
     @Test fun invalidProofChallengesCannotBeUsedAsSigningOracle() {
-        for (payload in listOf("arbitrary", "HAMediaConnect/v1\n${"a".repeat(43)}\nowner\nwrong")) {
+        for (payload in listOf("arbitrary",
+                    """
+                    HAMediaConnect/v1
+                    ${"a".repeat(43)}
+                    owner
+                    wrong""".trimIndent())) {
             val h = Harness(); h.start()
             h.result(1, JSONObject().put("device_id", h.identity.deviceId).put("expires_in", 30).put("payload", payload))
             assertEquals(2, h.sent.size); assertEquals("Protocol rejected", h.statuses.last())
         }
         val h = Harness(); h.start(); h.keys.invalidated = true
         h.result(1, JSONObject().put("device_id", h.identity.deviceId).put("expires_in", 30)
-            .put("payload", "HAMediaConnect/v1\n${"a".repeat(43)}\nowner\n${h.identity.deviceId}"))
+            .put("payload",
+                    """
+                    HAMediaConnect/v1
+                    ${"a".repeat(43)}
+                    owner
+                    ${h.identity.deviceId}""".trimIndent()))
         assertTrue(h.cancelled); assertEquals(2, h.sent.size)
     }
     @Test fun strictCommandSchemasRejectWrongTypesAndUnknownFields() {
@@ -169,14 +192,14 @@ class HaWebSocketClientTest {
         }
     }
     @Test fun authRejectionStopsConnectionAndLateMessagesAreIgnored() {
-        val h = Harness(); h.message("{\"type\":\"auth_invalid\"}")
+        val h = Harness(); h.message("""{"type":"auth_invalid"}""")
         assertEquals("Authentication failed", h.statuses.last())
         h.listener.onFailure(h.socket, RuntimeException("SECRET_TOKEN"), null)
-        h.message("{\"type\":\"auth_ok\"}")
+        h.message("""{"type":"auth_ok"}""")
         assertEquals(listOf("Authentication failed"), h.statuses)
         assertTrue(h.sent.isEmpty())
         val rejected = Harness(); rejected.start()
-        rejected.message("{\"type\":\"result\",\"id\":1,\"success\":false,\"error\":{\"message\":\"SECRET_TOKEN\"}}")
+        rejected.message("""{"type":"result","id":1,"success":false,"error":{"message":"SECRET_TOKEN"}}""")
         assertEquals("Protocol rejected", rejected.statuses.last())
         assertFalse(rejected.events.last().failure!!.retryable)
         val disconnected = Harness(); disconnected.listener.onClosed(disconnected.socket, 1000, "SECRET_TOKEN")
