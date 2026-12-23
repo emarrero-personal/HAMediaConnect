@@ -31,8 +31,10 @@ class MediaHttpTest {
                         if (line.isEmpty()) break
                         headers.add(line)
                     }
-                    socket.getOutputStream().write(("HTTP/1.1 $code Test\r\nContent-Type: $type\r\n" +
-                        "Content-Length: 3\r\nLocation: http://127.0.0.1:1/leak\r\nConnection: close\r\n\r\nabc").toByteArray())
+                    socket.getOutputStream().write(listOf(
+                        "HTTP/1.1 $code Test", "Content-Type: $type", "Content-Length: 3",
+                        "Location: http://127.0.0.1:1/leak", "Connection: close", "", "abc"
+                    ).joinToString("\r\n").toByteArray())
                     headers
                 }
             }
@@ -55,8 +57,13 @@ class MediaHttpTest {
                     val reader = socket.getInputStream().bufferedReader()
                     val lines = mutableListOf<String>()
                     while (true) { val line = reader.readLine() ?: break; if (line.isEmpty()) break; lines += line }
-                    val response = if (index == 0) "HTTP/1.1 302 Found\r\nLocation: /api/tts_proxy/fresh?authSig=a%2Fb&x=1&x=2\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                    else "HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nContent-Length: 3\r\nConnection: close\r\n\r\nabc"
+                    val response = if (index == 0) {
+                        listOf("HTTP/1.1 302 Found", "Location: /api/tts_proxy/fresh?authSig=a%2Fb&x=1&x=2",
+                            "Content-Length: 0", "Connection: close", "", "")
+                    } else {
+                        listOf("HTTP/1.1 200 OK", "Content-Type: audio/mpeg", "Content-Length: 3",
+                            "Connection: close", "", "abc")
+                    }.joinToString("\r\n")
                     socket.getOutputStream().write(response.toByteArray())
                     lines
                 } }

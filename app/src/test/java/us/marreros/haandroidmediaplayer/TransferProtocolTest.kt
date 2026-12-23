@@ -41,9 +41,14 @@ class TransferProtocolTest {
             HaWebSocketClient::class.java.getDeclaredField("socket").apply { isAccessible = true }.set(client, socket)
             val type = Class.forName("us.marreros.haandroidmediaplayer.HaWebSocketClient\$Listener")
             listener = type.getDeclaredConstructor(HaWebSocketClient::class.java).apply { isAccessible = true }.newInstance(client) as WebSocketListener
-            message("{\"type\":\"auth_required\"}"); message("{\"type\":\"auth_ok\"}")
+            message("""{"type":"auth_required"}"""); message("""{"type":"auth_ok"}""")
             result(1, JSONObject().put("device_id", identity.deviceId).put("expires_in", 30)
-                .put("payload", "HAMediaConnect/v1\n${"a".repeat(43)}\nowner\n${identity.deviceId}"))
+                .put("payload",
+                    """
+                    HAMediaConnect/v1
+                    ${"a".repeat(43)}
+                    owner
+                    ${identity.deviceId}""".trimIndent()))
             val proof = JSONObject().put("device_id", identity.deviceId)
             features?.let { proof.put("features", it) }
             result(2, proof)
