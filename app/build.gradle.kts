@@ -67,7 +67,7 @@ dependencies {
             because("Fix GHSA-xxph-c9ww-hj94 in the transitive Android runtime dependency")
         }
     }
-    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.activity:activity-ktx:1.13.0")
     implementation("androidx.browser:browser:1.10.0")
